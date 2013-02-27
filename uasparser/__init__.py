@@ -190,7 +190,7 @@ class UASparser(object):
 
         # Try to match an OS
         os_id = None
-        for index in data['os_reg']:
+        for index in data['os_reg']['order']:
             test = data['os_reg'][index]
             test_rg = toPythonReg(test[0]).findall(useragent)
             if test_rg:

@@ -76,6 +76,10 @@ class UASparser(object):
 
         self.cache_file_name = os.path.join(self.cache_dir, self.cache_file_name)
 
+        # Load cache data and pre-compile the regular expressions
+        self.loadData()
+        self._compileRegexp()
+
     def parse(self, useragent, entire_url=''):
         """
         Get the information of an useragent string
@@ -108,22 +112,12 @@ class UASparser(object):
         if 'os_icon' in entire_url:
             ret['os_icon'] = self.os_img_url % ret['os_icon']
 
-        def toPythonReg(reg):
-            reg_l = reg[1:reg.rfind('/')]  # modify the re into python format
-            reg_r = reg[reg.rfind('/') + 1:]
-            flag = 0
-            if 's' in reg_r:
-                flag = flag | re.S
-            if 'i' in reg_r:
-                flag = flag | re.I
-            return re.compile(reg_l, flag)
-
         #Check argument
         if not useragent:
             raise UASException("Excepted argument useragent is not given.")
 
-        #Load cache data
-        data = self.loadData()
+        #Cache data is loaded at init
+        data = self.cache_data
 
         #Is it a spider?
         for index in data['robots']['order']:
@@ -148,7 +142,7 @@ class UASparser(object):
         id_browser = None
         for index in data['browser_reg']['order']:
             test = data['browser_reg'][index]
-            test_rg = toPythonReg(test[0]).findall(useragent)  # All regular expression should be in python format
+            test_rg = test[0].findall(useragent)
             if test_rg:
                 id_browser = int(test[1])  # Bingo
                 info = test_rg[0]
@@ -190,9 +184,9 @@ class UASparser(object):
 
         # Try to match an OS
         os_id = None
-        for index in data['os_reg']:
+        for index in data['os_reg']['order']:
             test = data['os_reg'][index]
-            test_rg = toPythonReg(test[0]).findall(useragent)
+            test_rg = test[0].findall(useragent)
             if test_rg:
                 os_id = int(test[1])
                 break
@@ -206,6 +200,31 @@ class UASparser(object):
                     ret[os_index[i]] = ('os_icon' in entire_url and self.os_img_url or "%s") % data['os'][os_id][i]
 
         return ret
+
+    def _toPythonReg(self, reg):
+        """
+        Convert a uas.ini regular expression into a compiled python regular expression
+        """
+        reg_l = reg[1:reg.rfind('/')]  # modify the re into python format
+        reg_r = reg[reg.rfind('/') + 1:]
+        flag = 0
+        if 's' in reg_r:
+            flag = flag | re.S
+        if 'i' in reg_r:
+            flag = flag | re.I
+        return re.compile(reg_l, flag)
+
+    def _compileRegexp(self):
+        """
+        Pre-compile the regular expressions in the cache data
+        """
+        data = self.cache_data
+        for index in data['browser_reg']['order']:
+            test = data['browser_reg'][index]
+            test[0] = self._toPythonReg(test[0])
+        for index in data['os_reg']['order']:
+            test = data['os_reg'][index]
+            test[0] = self._toPythonReg(test[0])
 
     def _parseIniFile(self, file):
         """
